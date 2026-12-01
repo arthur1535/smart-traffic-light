@@ -100,7 +100,6 @@ smart-traffic-light/
   - `J1` Pino 2 (`IR_OUT` / `GPIO13`) ➔ `OUT` do sensor
   - `J1` Pino 3 (`GND`) ➔ `GND` do sensor
 - **Diodo `D4`:** especificado como Schottky `1N5819` (`DO-41`); o **`1N4007`** é substituto equivalente direto (mesmo encapsulamento `DO-41`, passo `7,62 mm` e função de roda livre para o buzzer).
-- **Capacitor `C3`:** marcado como **DNP (não montar)** — o botão `SW1` utiliza pull-up físico (`R18 = 10 kΩ`) e antirrepique por software (`40 ms`).
 
 ---
 
