@@ -1,0 +1,35 @@
+(version 1)
+
+(rule "Folga para transferencia de toner"
+    (layer "B.Cu")
+    (constraint clearance (min 0.90mm)))
+
+(rule "Separacao entre trilhas"
+    (layer "B.Cu")
+    (condition "A.Type == 'Track' && B.Type == 'Track'")
+    (constraint clearance (min 1.00mm)))
+
+(rule "Largura das trilhas de alimentacao"
+    (layer "B.Cu")
+    (condition "A.Type == 'Track' && (A.NetName == '/+3V3' || A.NetName == '/+5V_USB')")
+    (constraint track_width (min 1.30mm)))
+
+(rule "Face simples sem trilhas superiores"
+    (layer "F.Cu")
+    (constraint disallow track via))
+
+(rule "Passo fixo dos pinos em U1 DS1"
+    (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Reference == B.Reference && (A.Reference == 'U1' || A.Reference == 'DS1')")
+    (constraint clearance (min 0.78mm)))
+
+(rule "Passo fixo dos pinos em J1 J2"
+    (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Reference == B.Reference && (A.Reference == 'J1' || A.Reference == 'J2')")
+    (constraint clearance (min 0.83mm)))
+
+(rule "Passo fixo dos pinos em D1 D2 D3"
+    (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Reference == B.Reference && (A.Reference == 'D1' || A.Reference == 'D2' || A.Reference == 'D3')")
+    (constraint clearance (min 0.73mm)))
+
+(rule "Passo fixo dos pinos em C2"
+    (condition "A.Type == 'Pad' && B.Type == 'Pad' && A.Reference == B.Reference && (A.Reference == 'C2')")
+    (constraint clearance (min 0.53mm)))

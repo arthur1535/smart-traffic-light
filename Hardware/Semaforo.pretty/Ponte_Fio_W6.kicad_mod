@@ -1,0 +1,102 @@
+(footprint "Ponte_Fio_W6"
+	(version 20260206)
+	(generator "pcbnew")
+	(generator_version "10.0")
+	(layer "F.Cu")
+	(descr "Ponte de fio isolado montada pelo lado dos componentes.")
+	(property "Reference" "REF**"
+		(at 0 0 0)
+		(layer "F.SilkS")
+		(hide yes)
+		(uuid "3d34d6b5-ce7b-4c0a-a3dc-91d489742d27")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Value" "Fio isolado"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "28fb411c-1312-44a9-ab71-fd106a11dea1")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d0d5ac10-57b6-4d57-9375-65720b66e21f")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(property "Description" "Ponte de fio isolado montada pelo lado dos componentes."
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "88490d9b-2679-411c-af4e-7afbd4de45ca")
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+	)
+	(attr through_hole)
+	(duplicate_pad_numbers_are_jumpers yes)
+	(fp_line
+		(start 0 0)
+		(end 0 12)
+		(stroke
+			(width 0.14)
+			(type default)
+		)
+		(layer "F.Fab")
+		(uuid "37f76689-95b2-41b7-a4bd-0e5ec16e4aad")
+	)
+	(fp_text user "W6"
+		(at 2.75 0 0)
+		(layer "F.Fab")
+		(uuid "ba42cb59-5a45-4091-866e-de19fa3a206f")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.16)
+			)
+		)
+	)
+	(fp_text user "W6"
+		(at 2.75 12 0)
+		(layer "F.Fab")
+		(uuid "72addebd-9e47-4365-8ce3-e3dc239ad781")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.16)
+			)
+		)
+	)
+	(pad "1" thru_hole circle
+		(at 0 0)
+		(size 1.9 1.9)
+		(drill 0.8)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "6ee7bc79-6a28-4db2-8ef5-62602e1bd1df")
+	)
+	(pad "1" thru_hole circle
+		(at 0 12)
+		(size 1.9 1.9)
+		(drill 0.8)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "a60ff73b-007d-411b-809d-efa6f69b94e9")
+	)
+	(embedded_fonts no)
+)

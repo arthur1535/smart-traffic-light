@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "Semaforo")(type "KiCad")(uri "${KIPRJMOD}/Semaforo.pretty")(options "")(descr "Footprints locais do semaforo"))
+)

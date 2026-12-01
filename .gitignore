@@ -1,0 +1,23 @@
+# KiCad backups, autosaves e locks
+*.lck
+*.bak
+*.kicad_sch-bak
+*.kicad_pcb-bak
+*~
+*-backups/
+fp-info-cache
+.history/
+
+# Arduino build outputs e temporários
+build/
+*.bin
+*.elf
+
+# Vídeos locais (vídeo demonstrativo hospedado no Google Drive)
+*.mp4
+*.mov
+
+# Sistema / Python
+__pycache__/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,40 @@
+[
+  {
+    "ref": "W1",
+    "net": "/+3V3",
+    "footprint": "Semaforo:Ponte_Fio_W1",
+    "uuid": "<pcbnew.KIID; proxy of <Swig Object of type 'KIID *' at 0x00000215E08E1F80> >",
+    "start_mm": [
+      76.2,
+      50.0
+    ],
+    "end_mm": [
+      76.2,
+      64.0
+    ],
+    "length_mm": 14.0,
+    "connections": [
+      "U1.30 e C1.1",
+      "J1.1, C2.1, BZ1.1, D4.1 e R18.1"
+    ]
+  },
+  {
+    "ref": "W6",
+    "net": "/US_TRIG",
+    "footprint": "Semaforo:Ponte_Fio_W6",
+    "uuid": "<pcbnew.KIID; proxy of <Swig Object of type 'KIID *' at 0x00000215E08E2370> >",
+    "start_mm": [
+      60.0,
+      38.5
+    ],
+    "end_mm": [
+      60.0,
+      50.5
+    ],
+    "length_mm": 12.0,
+    "connections": [
+      "U1.7",
+      "J2.2"
+    ]
+  }
+]

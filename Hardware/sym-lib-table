@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "Semaforo")(type "KiCad")(uri "${KIPRJMOD}/Semaforo.kicad_sym")(options "")(descr "DevKit DOIT e display Kingbright"))
+)
