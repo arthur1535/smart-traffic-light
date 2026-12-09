@@ -38,6 +38,17 @@ Projeto de **Semáforo Inteligente** baseado no **ESP32 DevKit V1 (30 pinos)** d
 
 ---
 
+## Sensores de tráfego
+
+| Sensor | Grandeza medida | Função no controle |
+| :--- | :--- | :--- |
+| HC-SR04 | Distância (cm) | Aproximação e presença, com filtro e histerese |
+| Infravermelho (IR) | Estado digital HIGH/LOW | Registro de entrada na região de detecção |
+
+**[Guia ilustrado dos sensores](docs/Sensores.md)** — princípios físicos, fórmulas, diagramas, pinagem, calibração e testes na maquete.
+
+---
+
 ## Estrutura do Repositório
 
 ```text
