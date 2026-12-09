@@ -50,6 +50,8 @@ const char DASHBOARD_HTML[] PROGMEM = R"SEMAFORO_HTML(
       <p>Distância: <strong id="distancia">—</strong></p>
       <p>Ultrassom: <strong id="ultrassom">—</strong></p>
       <p>Infravermelho: <strong id="infravermelho">—</strong></p>
+      <p>Passagens IR: <strong id="passagens">—</strong></p>
+      <p>Extensão: <strong id="extensao">—</strong></p>
       <p>Pedestre: <strong id="pedestre">—</strong></p>
       <p>Buzzer: <strong id="buzzer">—</strong></p>
     </div>
@@ -102,9 +104,11 @@ const char DASHBOARD_HTML[] PROGMEM = R"SEMAFORO_HTML(
         $('fase').textContent = dados.estado_str;
         $('modo').textContent = dados.modo_str;
         $('display').textContent = dados.display >= 0 ? dados.display : '—';
-        $('distancia').textContent = Number(dados.dist_cm).toFixed(1) + ' cm';
+        $('distancia').textContent = dados.dist_cm === null ? 'Sem eco' : Number(dados.dist_cm).toFixed(1) + ' cm';
         $('ultrassom').textContent = dados.veic_us ? 'Veículo detectado' : 'Livre';
         $('infravermelho').textContent = dados.veic_ir ? 'Veículo detectado' : 'Livre';
+        $('passagens').textContent = dados.passagens_ir;
+        $('extensao').textContent = dados.extensao_ativa ? 'Ativa (+5 s)' : 'Inativa';
         $('pedestre').textContent = dados.pedestre_ativo ? 'Solicitado' : 'Aguardando';
         $('buzzer').textContent = dados.buzzer ? 'Ligado' : 'Desligado';
         conexao(true, 'Placa conectada');

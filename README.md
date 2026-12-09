@@ -29,9 +29,9 @@ Projeto de **Semáforo Inteligente** baseado no **ESP32 DevKit V1 (30 pinos)** d
    - Botão físico `SW1` (`GPIO32`, antirrepique por software de `40 ms`) solicita travessia e encurta a fase verde (mínimo de `4 s`).
    - Buzzer ativo (`CMI-1275-03TH`, acionado via transistor `Q1` `2N3904` e diodo `D4`) emite bipes compassados (`1 bip/s`) no vermelho e acelera (`200 ms`) nos últimos `3 s`.
 4. **Detecção Inteligente de Veículos:**
-   - **Ultrassom `HC-SR04` (`J2`):** mede distância contínua via `TRIG` (`GPIO33`) e `ECHO` (`GPIO4` protegido pelo divisor resistivo `R22 = 2,2 kΩ` / `R23 = 3,3 kΩ`) e detecta veículos abaixo de `25,0 cm` na bancada.
-   - **Sensor Infravermelho Óptico (`J1` → `GPIO13`):** leitura digital ativa em nível baixo (`LOW`) quando detecta passagem/presença.
-   - Estando qualquer um dos dois sensores ativo sem solicitação de pedestre, o firmware estende a fase verde em **`+5 s`**.
+   - **Ultrassom `HC-SR04` (`J2`):** mede distância contínua via `TRIG` (`GPIO33`) e `ECHO` (`GPIO4` protegido pelo divisor resistivo `R22 = 2,2 kΩ` / `R23 = 3,3 kΩ`) e detecta a até `10 cm` e libera a partir de `13 cm`, com histerese e indicação de eco indisponível.
+   - **Sensor Infravermelho Óptico (`J1` → `GPIO13`):** leitura digital ativa em nível baixo (`LOW`), filtrada e contada uma vez por entrada na região de detecção.
+   - Uma presença ultrassônica ou passagem infravermelha durante o verde memoriza extensão única de **`+5 s`**; o pedido de pedestre tem prioridade após 4 s mínimos de verde.
 5. **Painel Web Local (`HTTP` na porta 80 + `mDNS`):**
    - Cria rede própria Wi-Fi **`Semaforo-ESP32-UFU`** (senha `12345678`) e disponibiliza interface Web ao vivo em `http://192.168.4.1` (e `http://semaforo.local`) com status dos LEDs, contador, sensores, comandos manuais (`Automático`, `Forçar Verde/Amarelo/Vermelho`, `Pedestre`, `Amarelo Piscante`) e ajuste dinâmico de tempos.
 6. **Controle Serial Bluetooth Classic (`SPP`):** pareamento direto em **`Semaforo-ESP32-UFU`** aceitando comandos `A`, `V`, `M`, `R`, `P`, `E` e `S`.
@@ -118,3 +118,7 @@ O sketch reúne Wi-Fi, servidor Web HTTP, mDNS e Bluetooth Classic SPP (~`1,69 M
 
 - **Wi-Fi / HTTP:** conecte o PC ou celular à rede **`Semaforo-ESP32-UFU`** (senha **`12345678`**) e acesse **`http://192.168.4.1`** (ou **`http://semaforo.local`**).
 - **Bluetooth Classic:** pareie com **`Semaforo-ESP32-UFU`** (sem PIN) e abra um terminal serial (`115200` baud) enviando `A` (Automático), `V` (Verde), `M` (Amarelo), `R` (Vermelho), `P` (Pedestre), `E` (Emergência) ou `S` (Status).
+
+## Estudo e testes
+
+Consulte o [guia de estudo](docs/GUIA_ESTUDO_FIRMWARE.md), as [perguntas de apresentação](docs/PERGUNTAS_APRESENTACAO.md) e o [roteiro de testes físicos](docs/TESTES_MAQUETE.md).

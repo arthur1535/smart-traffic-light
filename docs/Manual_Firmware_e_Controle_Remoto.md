@@ -124,3 +124,7 @@ ESP32 DevKit V1 (30 Pinos)
 ├── GPIO13 (Entrada) ◄── J1.2 OUT Sensor Infravermelho Digital
 └── GPIO14 (Saída) ────► R16 470 Ω ──► Base Q1 2N3904 ──► Buzzer BZ1 (com D4 1N5819)
 ```
+
+## Atualização dos sensores e da contagem
+
+O ultrassom detecta até 10 cm e libera a partir de 13 cm, com filtro e histerese. Um timeout de 5 ms informa distância indisponível; não prova que a pista esteja livre. O IR ativo em LOW conta uma passagem por transição filtrada de livre para ocupado. Uma detecção ou passagem no verde memoriza no máximo 5 s adicionais; o pedido de pedestre prevalece após 4 s de verde. O display físico e o painel apresentam 9 para tempos acima de 9 s. Os parâmetros e limitações estão no [guia de estudo](GUIA_ESTUDO_FIRMWARE.md) e no [roteiro de testes](TESTES_MAQUETE.md).

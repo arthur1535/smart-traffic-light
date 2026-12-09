@@ -18,6 +18,8 @@
  * ======================================================================================
  */
 
+// WiFi fornece AP/estação; WebServer atende HTTP; ESPmDNS anuncia nome local;
+// BluetoothSerial oferece comunicação Bluetooth Classic SPP no ESP32 original.
 #include <WiFi.h>
 #include <WebServer.h>
 #include <ESPmDNS.h>
@@ -75,7 +77,7 @@ BluetoothSerial SerialBT;
 WebServer httpServer(80);
 
 // ======================================================================================
-// 4. MÁQUINA DE ESTADOS E VARIÁVEIS DO SISTEMA
+// 3. MÁQUINA DE ESTADOS E VARIÁVEIS DO SISTEMA
 // ======================================================================================
 
 enum EstadoSemaforo {
@@ -107,7 +109,18 @@ bool estadoPiscaEmergencia = false;
 unsigned long ultimoPiscaEmergencia = 0;
 
 // Variáveis dos Sensores
-float distanciaUltrassom = 0.0;
+// Distância negativa significa que não há medição válida disponível.
+const float DISTANCIA_DETECCAO_CM = 10.0f;
+const float DISTANCIA_LIBERACAO_CM = 13.0f;
+const unsigned long TIMEOUT_ECHO_US = 5000; // Aproximadamente 85,8 cm de ida e volta.
+const unsigned long FILTRO_IR_MS = 40;
+const unsigned long VERDE_MINIMO_MS = 4000;
+const unsigned long EXTENSAO_MS = 5000;
+float distanciaUltrassom = -1.0f;
+bool extensaoMemorizada = false;
+bool leituraBrutaIR = false;
+unsigned long mudancaIR = 0;
+uint32_t passagensIR = 0;
 bool veiculoDetectadoUS = false;
 bool veiculoDetectadoIR = false;
 bool botaoPressionado = false;
@@ -132,10 +145,15 @@ const uint8_t digitos7Seg[10][7] = {
 };
 
 // ======================================================================================
-// 5. FUNÇÕES DE ACIONAMENTO DO HARDWARE
+// 4. FUNÇÕES DE ACIONAMENTO DO HARDWARE
 // ======================================================================================
 
+// Apresenta um dígito ou apaga o display; registra exatamente o valor físico.
+int digitoExibido = -1;
+// Finalidade: Atualiza segmentos e valor exibido para o painel.
+// Parâmetros e retorno: Recebe um dígito de 0 a 9 ou -1 para apagar.
 void acionarDisplay(int numero) {
+  digitoExibido = numero >= 0 && numero <= 9 ? numero : -1;
   if (numero < 0 || numero > 9) {
     // Apaga o display
     digitalWrite(PIN_SEG_A, LOW);
@@ -156,17 +174,24 @@ void acionarDisplay(int numero) {
   digitalWrite(PIN_SEG_G, digitos7Seg[numero][6]);
 }
 
+// Finalidade: Converte os valores lógicos em níveis digitais.
+// Parâmetros e retorno: Recebe os estados desejados dos LEDs vermelho, amarelo e verde.
 void acionarLeds(bool vm, bool am, bool vd) {
   digitalWrite(PIN_LED_VM, vm ? HIGH : LOW);
   digitalWrite(PIN_LED_AM, am ? HIGH : LOW);
   digitalWrite(PIN_LED_VD, vd ? HIGH : LOW);
 }
 
+// Finalidade: Aciona o transistor e mantém o estado informado ao painel.
+// Parâmetros e retorno: Recebe verdadeiro para ligar o buzzer.
 void acionarBuzzer(bool ligado) {
+  estadoBuzzer = ligado;
   digitalWrite(PIN_BUZZ_CTL, ligado ? HIGH : LOW);
 }
 
-// Leitura do sensor ultrassônico com média de amostras
+// O pulso de 10 µs inicia a emissão; pulseIn espera HIGH no ECHO até o timeout.
+// Finalidade: Emite TRIG e mede o tempo em HIGH no ECHO.
+// Parâmetros e retorno: Não recebe parâmetros; retorna distância em cm ou -1 sem eco.
 float lerUltrassom() {
   digitalWrite(PIN_US_TRIG, LOW);
   delayMicroseconds(2);
@@ -174,11 +199,13 @@ float lerUltrassom() {
   delayMicroseconds(10);
   digitalWrite(PIN_US_TRIG, LOW);
 
-  unsigned long duracao = pulseIn(PIN_US_ECHO, HIGH, 25000); // Timeout 25ms (~4 metros)
-  if (duracao == 0) return 999.0; // Sem eco detectado
-  return (duracao * 0.0343) / 2.0; // Distância em centímetros
+  unsigned long duracao = pulseIn(PIN_US_ECHO, HIGH, TIMEOUT_ECHO_US); // Limita a espera por eco a 5 ms
+  if (duracao == 0) return -1.0f; // Sem eco: a distância é desconhecida
+  return (duracao * 0.0343) / 2.0; // 0,0343 cm/µs; divide por 2 pela ida e volta
 }
 
+// Finalidade: Filtra botão e IR, conta bordas e atualiza presença ultrassônica.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void atualizarSensores() {
   // Aceita a mudança somente após 40 ms estáveis; registra um evento por toque.
   bool leituraAtualBotao = (digitalRead(PIN_BOT_LOCAL) == LOW);
@@ -199,21 +226,42 @@ void atualizarSensores() {
     SerialBT.println("[PEDESTRE] Botão físico acionado! Prioridade solicitada.");
   }
 
-  // Leitura do sensor óptico infravermelho (LOW = objeto detectado)
-  veiculoDetectadoIR = (digitalRead(PIN_IR_OUT) == LOW);
-
-  // Leitura do sensor ultrassônico
-  float d = lerUltrassom();
-  if (d < 400.0) {
-    distanciaUltrassom = (distanciaUltrassom * 0.7) + (d * 0.3); // Filtro passa-baixa
+  // O IR ativo em LOW precisa permanecer estável antes de mudar de estado.
+  bool irAtual = digitalRead(PIN_IR_OUT) == LOW;
+  unsigned long agora = millis();
+  if (irAtual != leituraBrutaIR) {
+    leituraBrutaIR = irAtual;
+    mudancaIR = agora;
   }
-  veiculoDetectadoUS = (distanciaUltrassom < 25.0); // Veículo a menos de 25 cm na bancada
+  if (agora - mudancaIR >= FILTRO_IR_MS && veiculoDetectadoIR != irAtual) {
+    veiculoDetectadoIR = irAtual;
+    if (irAtual) { // Apenas a borda de entrada conta; veículo parado conta uma vez.
+      ++passagensIR;
+      if (!modoManual && !modoEmergencia && estadoAtual == FASE_VERDE)
+        extensaoMemorizada = true;
+    }
+  }
+
+  // Inicializa o filtro com a primeira amostra válida; timeout não é distância zero.
+  float d = lerUltrassom();
+  if (d < 0) {
+    distanciaUltrassom = -1.0f;
+    veiculoDetectadoUS = false;
+  } else {
+    distanciaUltrassom = distanciaUltrassom < 0 ? d : 0.5f * distanciaUltrassom + 0.5f * d;
+    if (distanciaUltrassom <= DISTANCIA_DETECCAO_CM) veiculoDetectadoUS = true;
+    else if (distanciaUltrassom >= DISTANCIA_LIBERACAO_CM) veiculoDetectadoUS = false;
+  }
+  if (!modoManual && !modoEmergencia && estadoAtual == FASE_VERDE && veiculoDetectadoUS)
+    extensaoMemorizada = true;
 }
 
 // ======================================================================================
-// 6. LÓGICA DO SEMÁFORO (MÁQUINA DE ESTADOS)
+// 5. LÓGICA DO SEMÁFORO (MÁQUINA DE ESTADOS)
 // ======================================================================================
 
+// Finalidade: Executa a máquina de estados e atualiza saídas.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void gerenciarSemaforo() {
   unsigned long agora = millis();
 
@@ -262,14 +310,9 @@ void gerenciarSemaforo() {
       unsigned long decorrido = agora - momentoTransicao;
       unsigned long duracaoEfetiva = tempoVerde;
 
-      // Se o pedestre pediu travessia, encurta o verde para no mínimo 4s
-      if (solicitacaoPedestre && decorrido >= 4000) {
-        duracaoEfetiva = 4000;
-      }
-      // Se há veículo no ultrassom ou IR e sem pedestre, estende o verde em até 5s
-      else if ((veiculoDetectadoUS || veiculoDetectadoIR) && !solicitacaoPedestre) {
-        duracaoEfetiva = tempoVerde + 5000;
-      }
+      // O pedido de pedestre prevalece; aguarda no mínimo quatro segundos.
+      if (solicitacaoPedestre) duracaoEfetiva = VERDE_MINIMO_MS;
+      else if (extensaoMemorizada) duracaoEfetiva += EXTENSAO_MS;
 
       if (decorrido >= duracaoEfetiva) {
         estadoAtual = FASE_AMARELO;
@@ -277,7 +320,7 @@ void gerenciarSemaforo() {
         Serial.println("[SEMAFORO] Transição -> FASE AMARELO");
         SerialBT.println("[SEMAFORO] Transição -> FASE AMARELO");
       } else {
-        segundosRestantes = (duracaoEfetiva - decorrido) / 1000;
+        segundosRestantes = (duracaoEfetiva - decorrido + 999) / 1000;
         acionarDisplay(segundosRestantes <= 9 ? segundosRestantes : 9);
       }
       break;
@@ -294,7 +337,7 @@ void gerenciarSemaforo() {
         Serial.println("[SEMAFORO] Transição -> FASE VERMELHO (Travessia Pedestre)");
         SerialBT.println("[SEMAFORO] Transição -> FASE VERMELHO (Travessia Pedestre)");
       } else {
-        segundosRestantes = (tempoAmarelo - decorrido) / 1000;
+        segundosRestantes = (tempoAmarelo - decorrido + 999) / 1000;
         acionarDisplay(segundosRestantes <= 9 ? segundosRestantes : 9);
       }
       break;
@@ -307,12 +350,13 @@ void gerenciarSemaforo() {
       if (decorrido >= tempoVermelho) {
         estadoAtual = FASE_VERDE;
         momentoTransicao = agora;
-        solicitacaoPedestre = false; // Reset da solicitação
+        solicitacaoPedestre = false; // A travessia terminou.
+        extensaoMemorizada = false; // Novo ciclo, nova decisão de extensão.
         acionarBuzzer(false);
         Serial.println("[SEMAFORO] Transição -> FASE VERDE");
         SerialBT.println("[SEMAFORO] Transição -> FASE VERDE");
       } else {
-        segundosRestantes = (tempoVermelho - decorrido) / 1000;
+        segundosRestantes = (tempoVermelho - decorrido + 999) / 1000;
         acionarDisplay(segundosRestantes <= 9 ? segundosRestantes : 9);
 
         // Buzzer de Acessibilidade Urbana:
@@ -341,31 +385,35 @@ void gerenciarSemaforo() {
 }
 
 // ======================================================================================
-// 7. PÁGINA WEB DASHBOARD (HTML5 + CSS3 + JAVASCRIPT AJAX)
+// 6. PÁGINA WEB DASHBOARD (HTML5 + CSS3 + JAVASCRIPT AJAX)
 // ======================================================================================
 
 #include "PainelWeb.h"
 
 // ======================================================================================
-// 8. SERVIÇOS WEB HTTP & HTTPS (HANDLERS)
+// 7. SERVIÇOS WEB HTTP & HTTPS (HANDLERS)
 // ======================================================================================
 
+// Finalidade: Reúne o estado usado pelo painel HTTP.
+// Parâmetros e retorno: Não recebe parâmetros; retorna uma String JSON.
 String gerarJsonStatus() {
   String json = "{";
   json += "\"led_vm\":" + String(digitalRead(PIN_LED_VM) == HIGH ? "true" : "false") + ",";
   json += "\"led_am\":" + String(digitalRead(PIN_LED_AM) == HIGH ? "true" : "false") + ",";
   json += "\"led_vd\":" + String(digitalRead(PIN_LED_VD) == HIGH ? "true" : "false") + ",";
-  json += "\"display\":" + String(segundosRestantes) + ",";
-  json += "\"dist_cm\":" + String(distanciaUltrassom) + ",";
+  json += "\"display\":" + String(digitoExibido) + ",";
+  json += "\"dist_cm\":" + (distanciaUltrassom < 0 ? String("null") : String(distanciaUltrassom, 1)) + ",";
   json += "\"veic_us\":" + String(veiculoDetectadoUS ? "true" : "false") + ",";
   json += "\"veic_ir\":" + String(veiculoDetectadoIR ? "true" : "false") + ",";
+  json += "\"passagens_ir\":" + String(passagensIR) + ",";
+  json += "\"extensao_ativa\":" + String((estadoAtual == FASE_VERDE && !modoManual && !modoEmergencia && extensaoMemorizada && !solicitacaoPedestre) ? "true" : "false") + ",";
   json += "\"pedestre_ativo\":" + String(solicitacaoPedestre ? "true" : "false") + ",";
   json += "\"buzzer\":" + String(estadoBuzzer ? "true" : "false") + ",";
   json += "\"modo_auto\":" + String((!modoManual && !modoEmergencia) ? "true" : "false") + ",";
 
-  String estStr = "VERDE";
-  if (digitalRead(PIN_LED_VM) == HIGH) estStr = "VERMELHO (TRAVESSIA)";
-  else if (digitalRead(PIN_LED_AM) == HIGH) estStr = "AMARELO (ATENÇÃO)";
+  String estStr = modoEmergencia ? "EMERGÊNCIA PISCANTE" : "VERDE";
+  if (!modoEmergencia && digitalRead(PIN_LED_VM) == HIGH) estStr = "VERMELHO (TRAVESSIA)";
+  else if (!modoEmergencia && digitalRead(PIN_LED_AM) == HIGH) estStr = "AMARELO (ATENÇÃO)";
   json += "\"estado_str\":\"" + estStr + "\",";
 
   String modoStr = "AUTOMÁTICO INTELIGENTE";
@@ -376,6 +424,8 @@ String gerarJsonStatus() {
   return json;
 }
 
+// Finalidade: Altera modos e pedidos recebidos por HTTP ou Bluetooth.
+// Parâmetros e retorno: Recebe um comando textual; não retorna valor.
 void processarComando(String cmd) {
   cmd.toLowerCase();
   if (cmd == "auto") {
@@ -383,6 +433,7 @@ void processarComando(String cmd) {
     modoEmergencia = false;
     estadoAtual = FASE_VERDE;
     momentoTransicao = millis();
+    extensaoMemorizada = false;
     Serial.println("[CMD] Retornado ao MODO AUTOMÁTICO");
     SerialBT.println("[CMD] Retornado ao MODO AUTOMÁTICO");
   } else if (cmd == "verde") {
@@ -416,14 +467,20 @@ void processarComando(String cmd) {
 }
 
 // Handler HTTP Port 80
+// Finalidade: Entrega o HTML do painel ao navegador.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void handleHttpRoot() {
   httpServer.send_P(200, "text/html", DASHBOARD_HTML);
 }
 
+// Finalidade: Responde à consulta com o JSON atualizado.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void handleHttpStatus() {
   httpServer.send(200, "application/json", gerarJsonStatus());
 }
 
+// Finalidade: Encaminha o argumento cmd ao controle.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void handleHttpControl() {
   if (httpServer.hasArg("cmd")) {
     processarComando(httpServer.arg("cmd"));
@@ -431,6 +488,8 @@ void handleHttpControl() {
   httpServer.send(200, "text/plain", "OK");
 }
 
+// Finalidade: Valida e aplica os tempos enviados pelo painel.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void handleHttpConfig() {
   if (!httpServer.hasArg("v") || !httpServer.hasArg("a") || !httpServer.hasArg("r")) {
     httpServer.send(400, "text/plain", "Parametros ausentes");
@@ -450,9 +509,11 @@ void handleHttpConfig() {
 }
 
 // ======================================================================================
-// 9. GERENCIAMENTO DE BLUETOOTH SERIAL
+// 8. GERENCIAMENTO DE BLUETOOTH SERIAL
 // ======================================================================================
 
+// Finalidade: Lê caracteres Bluetooth e os traduz em comandos.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void verificarComandosBluetooth() {
   if (SerialBT.available()) {
     char c = SerialBT.read();
@@ -480,9 +541,11 @@ void verificarComandosBluetooth() {
 }
 
 // ======================================================================================
-// 10. SETUP & LOOP PRINCIPAL
+// 9. SETUP & LOOP PRINCIPAL
 // ======================================================================================
 
+// Finalidade: Inicializa pinos, comunicações e temporização uma vez.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void setup() {
   // Inicialização da Serial de Depuração
   Serial.begin(115200);
@@ -580,6 +643,8 @@ void setup() {
   Serial.println("\n[SISTEMA] Semáforo em operação contínua!\n");
 }
 
+// Finalidade: Atende comunicação, sensores e máquina de estados repetidamente.
+// Parâmetros e retorno: Não recebe parâmetros nem retorna valor.
 void loop() {
   // Atendimento das requisições HTTP (Porta 80)
   httpServer.handleClient();
